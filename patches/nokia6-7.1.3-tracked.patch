@@ -1,0 +1,89 @@
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index 0e344cb9d..3ff156fc1 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -127,6 +127,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= msm8929-wingtech-wt82918hd.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8937-motorola-cedric.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8937-motorola-hannah.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8937-motorola-montana.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= msm8937-nokia-ple.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8937-xiaomi-land.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8937-xiaomi-prada.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= msm8939-alcatel-idol3.dtb
+diff --git a/drivers/input/touchscreen/ili210x.c b/drivers/input/touchscreen/ili210x.c
+index 3bf524a6e..b51843c88 100644
+--- a/drivers/input/touchscreen/ili210x.c
++++ b/drivers/input/touchscreen/ili210x.c
+@@ -18,6 +18,7 @@
+ 
+ #define ILI210X_DATA_SIZE	64
+ #define ILI211X_DATA_SIZE	43
++#define ILI2121X_DATA_SIZE	53
+ #define ILI251X_DATA_SIZE1	31
+ #define ILI251X_DATA_SIZE2	20
+ 
+@@ -302,6 +303,48 @@ static const struct ili2xxx_chip ili251x_chip = {
+ 	.has_pressure_reg	= true,
+ };
+ 
++static int ili2121x_read_touch_data(struct i2c_client *client, u8 *data)
++{
++	return ili210x_read_reg(client, REG_TOUCHDATA,
++				data, ILI2121X_DATA_SIZE);
++}
++
++static bool ili2121x_touchdata_to_coords(const u8 *data, unsigned int finger,
++					 unsigned int *x, unsigned int *y,
++					 unsigned int *z)
++{
++	unsigned int offset = finger * 5 + 3;
++
++	/* Byte 0 is active-contact count; byte 1 == 0x5f is gesture/diag. */
++	if (data[0] == 0 || data[1] == 0x5f)
++		return false;
++
++	if (!(data[offset] & BIT(7)))
++		return false;
++
++	*x = ((data[offset] & 0x3f) << 8) | data[offset + 1];
++	*y = (data[offset + 2] << 8) | data[offset + 3];
++	*z = 0;
++
++	return true;
++}
++
++static bool ili2121x_check_continue_polling(const u8 *data, bool touch)
++{
++	return false;
++}
++
++static const struct ili2xxx_chip ili2121x_chip = {
++	.read_reg		= ili210x_read_reg,
++	.get_touch_data		= ili2121x_read_touch_data,
++	.parse_touch_data	= ili2121x_touchdata_to_coords,
++	.continue_polling	= ili2121x_check_continue_polling,
++	.max_touches		= 10,
++	.has_calibrate_reg	= false,
++	.has_firmware_proto	= false,
++	.has_pressure_reg	= false,
++};
++
+ static bool ili210x_report_events(struct ili210x *priv, u8 *touchdata)
+ {
+ 	struct input_dev *input = priv->input;
+@@ -1052,6 +1095,7 @@ static const struct i2c_device_id ili210x_i2c_id[] = {
+ 	{ "ili210x", (long)&ili210x_chip },
+ 	{ "ili2117", (long)&ili211x_chip },
+ 	{ "ili2120", (long)&ili212x_chip },
++	{ "ili2121x", (long)&ili2121x_chip },
+ 	{ "ili251x", (long)&ili251x_chip },
+ 	{ }
+ };
+@@ -1061,6 +1105,7 @@ static const struct of_device_id ili210x_dt_ids[] = {
+ 	{ .compatible = "ilitek,ili210x", .data = &ili210x_chip },
+ 	{ .compatible = "ilitek,ili2117", .data = &ili211x_chip },
+ 	{ .compatible = "ilitek,ili2120", .data = &ili212x_chip },
++	{ .compatible = "ilitek,ili2121x", .data = &ili2121x_chip },
+ 	{ .compatible = "ilitek,ili251x", .data = &ili251x_chip },
+ 	{ }
+ };

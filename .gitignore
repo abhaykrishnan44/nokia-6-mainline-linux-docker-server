@@ -1,0 +1,20 @@
+# Kernel source tree and build outputs
+linux-msm89x7-mainline/
+android_kernel_nokia_msm8937/
+out_kernel/
+local_backup/
+local_firmware/
+release_dist/
+
+# Large generated binaries & images
+*.img
+*.sqfs
+*.cpio.gz
+nokia6_display
+reboot-bootloader
+
+# Credentials / keys / device-specific data
+authorized_keys
+*.key
+*.pem
+web_auth.conf
